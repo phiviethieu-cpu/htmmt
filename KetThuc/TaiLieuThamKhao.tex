@@ -1,4 +1,6 @@
 \phantomsection\addcontentsline{toc}{section}{\numberline{}TÀI LIỆU THAM KHẢO}
+% Thu hẹp khoảng cách giữa các mục tài liệu
+\let\oldthebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\linespread{1.1}\small\setlength{\itemsep}{0pt}\setlength{\parsep}{0.5pt}\setlength{\parskip}{0.5pt}}
 \bibliographystyle{IEEEtran}
 \bibliography{KetThuc/TaiLieuThamKhao}
-\cleardoublepage

@@ -21,7 +21,7 @@
   logolayout=2,
   framebg=on,
   footermeta=on,
-  footertitle={Federated Learning trên nền tảng Mininet},
+  footertitle={Chi phí mạng của Federated Learning tại biên trong kiến trúc Edge-Cloud},
   toctitle={Nội dung trình bày}
 ]{HUST}
 
@@ -29,6 +29,10 @@
 
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.17}
+% Lọc dòng CSV theo giá trị một cột (vẽ nhiều đường từ cùng một tệp)
+\pgfplotsset{discard if not/.style 2 args={x filter/.append code={%
+    \edef\tempa{\thisrow{#1}}\edef\tempb{#2}%
+    \ifx\tempa\tempb\else\def\pgfmathresult{inf}\fi}}}
 \usetikzlibrary{positioning, shapes.geometric, fit, backgrounds, decorations.pathreplacing}
 
 \usepackage[backend=biber,style=numeric,sorting=none,maxcitenames=2,mincitenames=1]{biblatex}
@@ -41,11 +45,12 @@
     {\scriptsize #2}
   \end{minipage}}
 
-\title[Federated Learning trên nền tảng Mininet]{%
+\title[Chi phí mạng của Federated Learning tại biên]{%
   {\normalsize BÁO CÁO BÀI TẬP LỚN MI4060}\\[5pt]
-  {\bfseries Federated Learning\\trên nền tảng Mininet}}
+  {\bfseries Phân tích và đánh giá chi phí mạng\\của mô hình Federated Learning tại biên\\trong kiến trúc Edge-Cloud}}
+\setbeamerfont{title}{size=\large}
 \subtitle{Tự động hóa đo lường \& Đánh giá hiệu năng mạng}
-\author[Nhóm 1]{Nhóm 1: Hứa Ngọc Khánh -- Nguyễn Đức Chung\\ Nguyễn Hữu Kiến -- Phí Việt Hiếu\\ Đoàn Hữu Việt -- Nguyễn Việt Hùng\\ GVHD: Ngô Thị Hiền}
+\author[Nhóm 1]{Nhóm 1: Hứa Ngọc Khánh -- Nguyễn Đức Chung\\ Nguyễn Hữu Kiến -- Phí Việt Hiếu\\ Đoàn Hữu Việt -- Nguyễn Việt Hùng\\ GVHD: Cô Ngô Thị Hiền}
 \institute{Hướng 2: Networking for AI\\Đại học Bách khoa Hà Nội}
 \date{\today}
 
@@ -61,11 +66,35 @@
   \tableofcontents[split=4,hideallsubsections]
 \end{frame}
 
+\begin{frame}{Phân công nhiệm vụ}{Nhóm 1: sáu thành viên, ba người thuyết trình}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.6cm}}
+    \toprule
+    \textbf{Thành viên} & \textbf{Phần báo cáo} & \textbf{Kỹ thuật, lập trình} & \textbf{Slide, thuyết trình} \\
+    \midrule
+    Hứa Ngọc Khánh & Mục 1.3, 1.4 & Kiểm tra thông số mạng cùng Hiếu & Cơ sở mạng, TCP; \textbf{nói slide 1--8} \\
+    \midrule
+    Nguyễn Hữu Kiến & Mục 1.1, 1.2, 2.1 & -- & Giới thiệu, kiến trúc Edge--Cloud FL \\
+    \midrule
+    Phí Việt Hiếu & Mục 1.5.1, 2.2, 2.3 & \texttt{topo.py}: Mininet, băng thông, độ trễ, định tuyến, iptables & Sơ đồ topo, video demo; \textbf{nói slide 9--16} \\
+    \midrule
+    Nguyễn Việt Hùng & Mục 1.5.2, 2.4, 2.5 & \texttt{flproto.py}, \texttt{fl\_server.py}, \texttt{fl\_client.py} & Sơ đồ tuần tự; hỗ trợ demo \\
+    \midrule
+    Nguyễn Đức Chung & Mục 2.6 & \texttt{model.py}, \texttt{run\_experiments.py} & Kịch bản và phương pháp đo \\
+    \midrule
+    Đoàn Hữu Việt & Mục 1.5.3, 2.7 & \texttt{summarize.py}, \texttt{pcap\_overhead.py}, bắt gói & Kết quả, Wireshark, kết luận; \textbf{nói slide 17--30} \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{6pt}
+
+  \footnotesize Cả nhóm cùng hợp nhất báo cáo, thống nhất thuật ngữ và định dạng.
+\end{frame}
+
 %% =====================================================================
 \section{Đặt vấn đề}
 %% =====================================================================
 
-\begin{frame}{Federated Learning nhìn từ phía mạng}{Dữ liệu không rời thiết bị, nhưng trọng số mô hình phải đi qua mạng mỗi vòng}
+\begin{frame}{Federated Learning nhìn từ phía mạng}{Dữ liệu không rời thiết bị, nhưng trọng số mô hình phải đi qua mạng mỗi vòng (Mục 1.2)}
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
       \textbf{Một vòng FedAvg}~\cite{mcmahan2017fedavg} gồm 4 bước:
@@ -104,7 +133,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Mục tiêu và ba câu hỏi nghiên cứu}{Định lượng chi phí truyền thông của một vòng đồng bộ FL trên mạng Edge--Cloud}
+\begin{frame}{Mục tiêu và ba câu hỏi nghiên cứu}{Định lượng chi phí truyền thông của một vòng đồng bộ FL trên mạng Edge--Cloud (Mục 2.2)}
   \small
   \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash\hsize=1.1\hsize}X >{\raggedright\arraybackslash\hsize=0.9\hsize}X}
     \toprule
@@ -126,10 +155,10 @@
 \end{frame}
 
 %% =====================================================================
-\section{Cơ sở lý thuyết mạng}
+\section{Cơ sở lý thuyết}
 %% =====================================================================
 
-\begin{frame}{Kiến trúc Edge--Cloud: đặt nút tổng hợp ở đâu?}{Hai vị trí được dựng trên cùng một topo để so sánh trực tiếp}
+\begin{frame}{Kiến trúc Edge--Cloud: đặt nút tổng hợp ở đâu?}{Hai vị trí được dựng trên cùng một topo để so sánh trực tiếp (Mục 1.1)}
   \begin{columns}[T]
     \begin{column}{0.50\textwidth}
       \small
@@ -158,7 +187,38 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{TCP khi truyền một khối dữ liệu lớn}{Cửa sổ, BDP và slow start lặp lại ở mỗi vòng FL}
+\begin{frame}{Hệ thống trong mô hình OSI và TCP/IP}{Mỗi tầng dùng dịch vụ của tầng dưới và thêm header của mình (Mục 1.3)}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{1.9cm} >{\raggedright\arraybackslash}p{1.6cm} >{\raggedright\arraybackslash}p{1.6cm} >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{OSI} & \textbf{TCP/IP} & \textbf{Đơn vị} & \textbf{Địa chỉ} & \textbf{Trong đề tài} \\
+    \midrule
+    7, 6, 5 Ứng dụng, Trình diễn, Phiên & Ứng dụng & Thông điệp & -- & FLSync: header 20 byte, big-endian; HELLO, BYE \\
+    \midrule
+    4 Giao vận & Giao vận & Đoạn & Cổng 5000 & TCP, MSS 1460 byte \\
+    \midrule
+    3 Mạng & Mạng & Gói & IP 10.0.x.x & IPv4, ICMP; \texttt{r1} định tuyến, iptables \\
+    \midrule
+    2, 1 Liên kết, Vật lý & Truy nhập mạng & Khung & MAC & Ethernet, Open vSwitch, dây ảo \texttt{veth} \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{2pt}
+
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \begin{itemize}\scriptsize
+      \item Cổng chọn tiến trình, IP chọn máy, MAC chọn chặng kế
+      \item Đổi FLSync thành gRPC thì TCP, IP, Ethernet không phải đổi
+    \end{itemize}
+    \column{0.48\textwidth}
+    \begin{itemize}\scriptsize
+      \item Dùng TCP: trọng số phải đủ và đúng từng bit
+      \item $rwnd$ bảo vệ máy nhận, $cwnd$ bảo vệ mạng
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{TCP khi truyền một khối dữ liệu lớn}{Cửa sổ, BDP và slow start lặp lại ở mỗi vòng FL (Mục 1.3)}
   \begin{columns}[T]
     \begin{column}{0.50\textwidth}
       \begin{itemize}
@@ -181,7 +241,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Các chỉ số hiệu năng được đo}{Độ trễ các pha của vòng FL, thông lượng và bufferbloat}
+\begin{frame}{Các chỉ số hiệu năng được đo}{Độ trễ các pha của vòng FL, thông lượng và bufferbloat (Mục 1.4, 2.7)}
   \begin{columns}[T]
     \begin{column}{0.50\textwidth}
       \textbf{Độ trễ một gói}~\cite{kurose2021computer}
@@ -191,7 +251,8 @@
 
       \vspace{6pt}
       \textbf{Thời gian một vòng}
-      \[ T_{round} = T_{down} + T_{train} + T_{up} + T_{agg} \]
+      \[ T_{round} = T_{down} + T_{train} + T_{up} - \Delta \]
+      {\footnotesize $\Delta$: nút nhận xong cuối cùng trừ nút nhận xong đầu tiên, vì $T_{up}$ tính từ lúc nút \emph{đầu tiên} train xong. $T_{agg}$ vài ms, bỏ qua.}
     \end{column}
     \begin{column}{0.46\textwidth}
       \textbf{Thông lượng ứng dụng (goodput)} $= 8D/T$
@@ -212,64 +273,150 @@
 \section{Thiết kế hệ thống}
 %% =====================================================================
 
-\begin{frame}{Topo Edge--Cloud trên Mininet}{Chặng WAN \texttt{r1}--\texttt{s2} là nơi đặt mọi điều kiện mạng cần khảo sát}
+\begin{frame}{Topo Edge--Cloud trên Mininet}{Chặng WAN \texttt{r1}--\texttt{s2} là nơi đặt mọi điều kiện mạng cần khảo sát (Mục 2.3)}
   \centering
-  \begin{tikzpicture}[scale=0.72, transform shape,
-      host/.style={draw, rounded corners, minimum width=1.0cm, minimum height=0.55cm, font=\small, fill=hustmain!10},
+  \begin{tikzpicture}[scale=0.68, transform shape,
+      host/.style={draw, rounded corners, minimum width=1.0cm, minimum height=0.5cm, font=\small, fill=hustmain!10},
       sw/.style={draw, minimum width=1.0cm, minimum height=0.7cm, font=\small, fill=gray!15},
       rt/.style={draw, circle, minimum size=1.0cm, font=\small, fill=HUSTRed!15},
       srv/.style={draw, rounded corners, minimum width=1.9cm, minimum height=0.8cm, font=\small, fill=HUSTOrange!20, align=center}]
-    \foreach \i in {1,...,6} { \node[host] (h\i) at (0, {2.5 - (\i-1)*1.0}) {h\i}; }
+    \foreach \i in {1,...,6} { \node[host] (h\i) at (0, {2.0 - (\i-1)*0.8}) {h\i}; }
     \node[sw] (s1) at (3.0, 0) {s1};
     \foreach \i in {1,...,6} { \draw (h\i.east) -- (s1.west); }
-    \node[font=\scriptsize, align=center] at (1.4, -3.4) {100 Mbps, 1 ms\\10.0.1.1--10.0.1.6};
-    \node[srv] (agg) at (6.2, 2.0) {Edge Aggregator\\\texttt{agg} 10.0.1.100};
-    \node[rt] (r1) at (6.0, -1.4) {r1};
+    \node[font=\scriptsize, align=center] at (2.5, -1.75) {mỗi link 100 Mbps, 1 ms\\10.0.1.1--10.0.1.6};
+    \node[srv] (agg) at (6.4, 1.7) {Edge Aggregator\\\texttt{agg} 10.0.1.100};
+    \node[rt] (r1) at (6.8, -1.2) {r1};
     \node[font=\scriptsize, align=center, below=1pt of r1] {Edge Gateway\\router + firewall};
-    \node[sw] (s2) at (10.0, -1.4) {s2};
-    \node[srv] (cloud) at (13.0, -1.4) {Cloud Server\\\texttt{cloud} 10.0.2.200};
-    \draw[very thick] (s1) -- node[font=\scriptsize, sloped, above] {100 Mbps, 1 ms} (agg);
-    \draw (s1) -- node[font=\scriptsize, sloped, below] {100 Mbps} (r1);
-    \draw[very thick, dashed, HUSTRed] (r1) -- node[font=\scriptsize, above] {WAN 1--100 Mbps} node[font=\scriptsize, below, align=center] {5--100 ms\\mất gói 0--5\%} (s2);
+    \node[font=\scriptsize, align=center, anchor=south west] at (7.35, -1.15) {\texttt{r1-eth1}\\10.0.2.254};
+    \node[font=\scriptsize, align=center, anchor=north east] at (6.2, -1.25) {\texttt{r1-eth0}\\10.0.1.254};
+    \node[sw] (s2) at (11.9, -1.2) {s2};
+    \node[srv] (cloud) at (14.9, -1.2) {Cloud Server\\\texttt{cloud} 10.0.2.200};
+    \draw[very thick] (s1) -- node[font=\scriptsize, sloped, above, pos=0.42] {100 Mbps, 1 ms} (agg);
+    \draw (s1) -- node[font=\scriptsize, sloped, above] {100 Mbps, 0 ms} (r1);
+    \draw[very thick, dashed, HUSTRed] (r1) -- node[font=\scriptsize, above, pos=0.66] {WAN 1--100 Mbps} node[font=\scriptsize, below, align=center, pos=0.66] {trễ $d_{WAN}$ 5--100 ms\\mất gói 0--5\%} (s2);
     \draw (s2) -- node[font=\scriptsize, above] {1 ms} (cloud);
     \begin{scope}[on background layer]
       \node[draw, dotted, rounded corners, fit=(h1)(h6)(s1)(agg), inner sep=7pt, label={[font=\small]above:Mạng biên 10.0.1.0/24}] {};
       \node[draw, dotted, rounded corners, fit=(s2)(cloud), inner sep=6pt, label={[font=\small]above:Mạng cloud 10.0.2.0/24}] {};
     \end{scope}
   \end{tikzpicture}
-  \vspace{2pt}
 
-  \scriptsize RTT cơ sở: \texttt{agg} 4~ms; \texttt{cloud} 14, 44, 104, 204~ms ($d_{WAN}$ = 5, 20, 50, 100~ms). \texttt{TCLink}: HTB + netem, hàng đợi 200 gói.
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \scriptsize\textbf{RTT khi mạng rảnh} = 2 $\times$ tổng trễ một chiều các link
+    \begin{itemize}\scriptsize
+      \item Tới \texttt{agg}: $2 \times (1 + 1) = 4$~ms
+      \item Tới \texttt{cloud}: $2 \times (1 + 0 + d_{WAN} + 1)$, được 14, 44, 104, 204~ms khi $d_{WAN}$ = 5, 20, 50, 100~ms
+    \end{itemize}
+    \column{0.46\textwidth}
+    \scriptsize\textbf{Cách tạo đường truyền} (\texttt{TCLink} của Mininet)
+    \begin{itemize}\scriptsize
+      \item HTB giới hạn băng thông
+      \item netem tạo độ trễ và mất gói
+      \item Hàng đợi chứa tối đa 200 gói, đầy thì gói mới bị bỏ
+    \end{itemize}
+  \end{columns}
 \end{frame}
 
-\begin{frame}{Edge Gateway: định tuyến và firewall}{Router \texttt{r1} là host Linux bật chuyển tiếp IP, lọc gói bằng iptables}
+\begin{frame}{Edge Gateway: định tuyến và firewall}{Router \texttt{r1} là host Linux bật chuyển tiếp IP, lọc gói bằng iptables (Mục 2.3)}
   \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \small
-      \textbf{Định tuyến}
-      \begin{itemize}
-        \item Tới \texttt{agg} (cùng 10.0.1.0/24): đi thẳng qua \texttt{s1}, không qua router, TTL giữ 64
-        \item Tới \texttt{cloud} (10.0.2.200): gửi tới cổng mặc định 10.0.1.254, \texttt{r1} chuyển sang \texttt{r1-eth1}, TTL $64 \to 63$, không NAT
-        \item MAC nguồn/đích được thay tại router
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \textbf{Định tuyến: \texttt{r1} có hai card mạng}
+      \begin{itemize}\footnotesize
+        \item \texttt{r1-eth0} (10.0.1.254): gateway mặc định của mạng biên
+        \item \texttt{r1-eth1} (10.0.2.254): nối ra WAN, sang mạng cloud
+      \end{itemize}
+      \textbf{Hai trường hợp gửi gói từ \texttt{h1}}
+      \begin{itemize}\footnotesize
+        \item Tới \texttt{agg}: cùng mạng 10.0.1.0/24 nên gói đi thẳng qua \texttt{s1}, không qua \texttt{r1}
+        \item Tới \texttt{cloud}: khác mạng nên \texttt{h1} gửi cho \texttt{r1}, \texttt{r1} chuyển tiếp sang \texttt{cloud}
+      \end{itemize}
+      \textbf{Khi chuyển tiếp, \texttt{r1}}
+      \begin{itemize}\footnotesize
+        \item giảm TTL từ 64 xuống 63
+        \item thay cả MAC nguồn và MAC đích
+        \item giữ nguyên địa chỉ IP (không làm NAT)
       \end{itemize}
     \end{column}
-    \begin{column}{0.48\textwidth}
-      \small
-      \textbf{Firewall (chuỗi FORWARD)}
-      \begin{itemize}
-        \item Chính sách mặc định \texttt{DROP}
-        \item Cho phép: TCP/5000 từ 10.0.1.0/24 tới \texttt{cloud} (NEW), gói ESTABLISHED (conntrack), ICMP echo
-        \item Bị chặn: SSH tới \texttt{cloud}, mọi kết nối do \texttt{cloud} chủ động mở vào mạng biên
-      \end{itemize}
-      \begin{exampleblock}{Kiểm tra}
-        \footnotesize\texttt{h1 nc -zv -w 2 10.0.2.200 22} $\to$ hết thời gian chờ\\
-        \texttt{r1 iptables -L FORWARD -v} $\to$ bộ đếm từng luật
-      \end{exampleblock}
+    \begin{column}{0.50\textwidth}
+      \footnotesize
+      \textbf{Firewall: luật xét từ trên xuống, khớp thì dừng}
+      \vspace{2pt}
+
+      \scriptsize
+      \begin{tabularx}{\linewidth}{c >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{1.4cm}}
+        \toprule
+        & \textbf{Gói đi xuyên qua \texttt{r1}} & \textbf{Xử lý} \\
+        \midrule
+        1 & Thuộc kết nối đã mở, kể cả gói trả lời & Cho qua \\
+        2 & Mở kết nối TCP mới từ mạng biên tới \texttt{cloud}, cổng 5000 (FLSync) & Cho qua \\
+        3 & Ping (ICMP echo), để đo RTT & Cho qua \\
+        -- & Mọi gói còn lại & \textbf{Bỏ (DROP)} \\
+        \bottomrule
+      \end{tabularx}
+      \vspace{4pt}
+
+      \begin{alertblock}{Ví dụ bị chặn}
+        \footnotesize
+        \texttt{h1} nối tới cổng 22 (SSH) của \texttt{cloud}; \texttt{cloud} tự mở kết nối TCP vào mạng biên. Gói bị bỏ, không có trả lời, nên bên gửi \textbf{hết thời gian chờ}.
+      \end{alertblock}
+      \vspace{2pt}
+
+      \footnotesize Firewall nhớ kết nối nào đã mở (conntrack), nên không cần luật riêng cho chiều về.
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Giao thức ứng dụng FLSync trên TCP}{Tối giản để mỗi byte trên đường truyền đều giải thích được}
+\begin{frame}{Một gói đi từ \texttt{h1} tới \texttt{cloud} qua các tầng}{Chỉ hai máy đầu cuối có đủ bốn tầng TCP/IP (Mục 2.3)}
+  \centering
+  \begin{tikzpicture}[scale=0.63, transform shape, lay/.style={draw, minimum width=2.1cm, minimum height=0.6cm, font=\scriptsize}, dev/.style={font=\scriptsize, align=center}, ann/.style={font=\scriptsize}, seg/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}}]
+    \node[lay, fill=hustmain!12] (h1L2) at (0,0) {Ethernet, veth};
+    \node[lay, fill=green!15] (h1L3) at (0,0.75) {IP};
+    \node[lay, fill=red!15] at (0,1.5) {TCP};
+    \node[lay, fill=yellow!25] at (0,2.25) {FLSync};
+    \node[dev] at (0,3.1) {\texttt{h1}\\Edge Node};
+    \node[lay, fill=hustmain!12] (s1L2) at (3.2,0) {Ethernet, veth};
+    \node[dev] at (3.2,0.85) {\texttt{s1}\\Edge Switch};
+    \node[lay, fill=hustmain!12] (r1L2) at (6.4,0) {Ethernet, veth};
+    \node[lay, fill=green!15] (r1L3) at (6.4,0.75) {IP};
+    \node[lay, dashed, fill=HUSTOrange!15] at (6.4,1.5) {iptables: cổng};
+    \node[dev] at (6.4,2.35) {\texttt{r1}\\Edge Gateway};
+    \node[lay, fill=hustmain!12] (s2L2) at (9.6,0) {Ethernet, veth};
+    \node[dev] at (9.6,0.85) {\texttt{s2}\\Cloud switch};
+    \node[lay, fill=hustmain!12] (cloudL2) at (12.8,0) {Ethernet, veth};
+    \node[lay, fill=green!15] (cloudL3) at (12.8,0.75) {IP};
+    \node[lay, fill=red!15] at (12.8,1.5) {TCP};
+    \node[lay, fill=yellow!25] at (12.8,2.25) {FLSync};
+    \node[dev] at (12.8,3.1) {\texttt{cloud}\\Cloud Server};
+    \draw[thick] (h1L2.east) -- (s1L2.west);
+    \draw[thick] (s1L2.east) -- (r1L2.west);
+    \draw[thick] (r1L2.east) -- (s2L2.west);
+    \draw[thick] (s2L2.east) -- (cloudL2.west);
+    \draw[seg] (0,-0.75) -- node[ann, below] {MAC: \texttt{h1} $\rightarrow$ \texttt{r1-eth0}; TTL 64} (6.1,-0.75);
+    \draw[seg] (6.7,-0.75) -- node[ann, below] {MAC: \texttt{r1-eth1} $\rightarrow$ \texttt{cloud}; TTL 63} (12.8,-0.75);
+    \draw[seg] (0,-1.65) -- node[ann, below] {IP 10.0.1.1 $\rightarrow$ 10.0.2.200 và TCP cổng đích 5000: giữ nguyên trên cả đường đi} (12.8,-1.65);
+  \end{tikzpicture}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \scriptsize\textbf{Mỗi thiết bị làm gì với gói}
+    \begin{itemize}\scriptsize
+      \item \textbf{Switch} (tầng 2): đọc MAC đích để chọn cổng ra, không sửa gói
+      \item \textbf{Router} (tầng 3): đọc IP đích để chọn đường, giảm TTL, thay MAC nguồn và MAC đích
+      \item \textbf{Firewall} (tầng 3--4): đọc thêm số cổng TCP và trạng thái kết nối để cho qua hoặc bỏ
+    \end{itemize}
+    \column{0.45\textwidth}
+    \scriptsize\textbf{Ba loại trễ trên đường truyền}
+    \begin{itemize}\scriptsize
+      \item HTB tạo trễ truyền $d_{trans}$
+      \item netem \texttt{delay} tạo trễ lan truyền $d_{prop}$
+      \item Hàng đợi 200 gói tạo trễ xếp hàng $d_{queue}$
+    \end{itemize}
+    \scriptsize Chỉ đường truyền là giả lập; Ethernet, ARP, IP, TCP và iptables do nhân Linux xử lý thật.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Giao thức ứng dụng FLSync trên TCP}{Tối giản để mỗi byte trên đường truyền đều giải thích được (Mục 2.4)}
   \begin{columns}[T]
     \begin{column}{0.48\textwidth}
       \textbf{Header 20 byte}, \texttt{struct "!4sBBIHQ"} (big-endian)
@@ -307,7 +454,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Trình tự một vòng đồng bộ và đóng gói qua các tầng}{}
+\begin{frame}{Trình tự một vòng đồng bộ và đóng gói qua các tầng}{Một kết nối TCP giữ qua mọi vòng (Mục 2.4)}
   \begin{columns}[c]
     \begin{column}{0.47\textwidth}
       \centering
@@ -371,7 +518,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Các module phần mềm}{Python, chạy trên Mininet 2.3.0, Ubuntu 22.04 (WSL2)}
+\begin{frame}{Các module phần mềm}{Python, chạy trên Mininet 2.3.0, Ubuntu 22.04 (WSL2) (Mục 2.5)}
   \begin{columns}[c]
     \begin{column}{0.52\textwidth}
       \footnotesize
@@ -410,10 +557,10 @@
 \end{frame}
 
 %% =====================================================================
-\section{Phương pháp đo}
+\section{Giả thiết và kịch bản đo}
 %% =====================================================================
 
-\begin{frame}{Kịch bản đo và giả thiết kiểm soát}{46 lần chạy: 21 lần FedAvg thật (Q1, Q2) và 25 lần đo mạng thuần (kịch bản K)}
+\begin{frame}{Kịch bản đo và giả thiết kiểm soát}{46 lần chạy: 21 lần FedAvg thật (Q1, Q2) và 25 lần đo mạng thuần (kịch bản K) (Mục 2.6)}
   \begin{columns}[T]
     \begin{column}{0.60\textwidth}
       \scriptsize
@@ -450,7 +597,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Kiểm tra môi trường trước khi đo}{RTT và thông lượng phải khớp cấu hình thì số đo mới tin cậy}
+\begin{frame}{Kiểm tra môi trường trước khi đo}{RTT và thông lượng phải khớp cấu hình thì số đo mới tin cậy (Mục 2.7)}
   \begin{columns}[c]
     \begin{column}{0.50\textwidth}
       \centering
@@ -461,28 +608,28 @@
       \footnotesize
       \begin{tabular}{l c c}
         \toprule
-        & \textbf{Kỳ vọng} & \textbf{Đo} \\
+        & \textbf{Cấu hình} & \textbf{Đo} \\
         \midrule
         RTT tới \texttt{agg} & 4 ms & 4,25 ms \\
         RTT tới \texttt{cloud} & 44 ms & 44,47 ms \\
-        iperf tới \texttt{agg} & 95,6 & 95,1 Mbps \\
-        iperf qua WAN 100 & 95,6 & 92,0 Mbps \\
-        iperf qua WAN 20 & 19,1 & 18,9 Mbps \\
+        iperf tới \texttt{agg} & 100 Mbps & 95,1 Mbps \\
+        iperf qua WAN 100 & 100 Mbps & 92,0 Mbps \\
+        iperf qua WAN 20 & 20 Mbps & 18,9 Mbps \\
         \bottomrule
       \end{tabular}
       \vspace{6pt}
 
-      \footnotesize Mọi giá trị không thấp hơn quá 4\% so với $\eta B$: cấu hình băng thông và độ trễ có hiệu lực.
+      \footnotesize Header chiếm khoảng 4,4\% băng thông nên iperf tối đa là 95,6 và 19,1~Mbps; số đo không thấp hơn quá 4\% so với mức này. Cấu hình có hiệu lực.
     \end{column}
   \end{columns}
 \end{frame}
 
 %% =====================================================================
-\section{Kết quả thực nghiệm}
+\section{Thực nghiệm và đánh giá}
 %% =====================================================================
 
 \subsection{Q1 -- Băng thông biên}
-\begin{frame}{Q1. Thời gian vòng theo băng thông chặng WAN}{FedAvg thật, $N = 4$, MLP 1,2 MB, Cloud, 20 ms, không mất gói}
+\begin{frame}{Q1. Tác động của băng thông biên đến thời gian vòng FL}{Trường hợp 1: giảm băng thông WAN 100 xuống 1 Mbps; FedAvg thật, $N = 4$, MLP 1,2 MB, Cloud, 20 ms (Mục 2.7)}
   \begin{columns}[c]
     \begin{column}{0.56\textwidth}
       \centering
@@ -530,7 +677,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Q1. Nhiều Edge Node chia chung link vào Aggregator}{Kịch bản K1: Aggregator tại biên, khối 10 MB mỗi chiều, $N = 2..6$}
+\begin{frame}{Q1. Tác động của băng thông biên đến thời gian vòng FL}{Trường hợp 2: nhiều Edge Node chia chung link vào Aggregator; K1, Edge, 10 MB mỗi chiều, $N = 2..6$ (Mục 2.7)}
   \begin{columns}[c]
     \begin{column}{0.54\textwidth}
       \centering
@@ -574,7 +721,7 @@
 \end{frame}
 
 \subsection{Q2 -- Mất gói và độ trễ}
-\begin{frame}{Q2. Mất gói không làm sai mô hình, chỉ kéo giãn thời gian}{14 lần chạy: 90\% ở đúng vòng 14, chuỗi độ chính xác giống hệt nhau tới chữ số thứ tư}
+\begin{frame}{Q2. Ảnh hưởng của mất gói và độ trễ đến sự hội tụ}{Trường hợp 1: mất gói 0--5\%, WAN 100 Mbps, 20 ms; mô hình không sai, chỉ kéo giãn thời gian (Mục 2.7)}
   \begin{columns}[c]
     \begin{column}{0.56\textwidth}
       \centering
@@ -582,7 +729,7 @@
         \begin{axis}[
             width=\linewidth, height=5.6cm,
             xlabel={Thời gian thực (s)}, ylabel={Độ chính xác},
-            xmin=0, xmax=640, ymin=0.60, ymax=0.92, xtick distance=100,
+            xmin=0, xmax=640, ymin=0.70, ymax=0.92, xtick distance=100,
             yticklabel={\pgfmathparse{\tick*100}\pgfmathprintnumber{\pgfmathresult}\%},
             grid=major, grid style={gray!25},
             tick label style={font=\scriptsize}, label style={font=\scriptsize},
@@ -610,11 +757,13 @@
         0,5 & 6,22 & 0,48\% & 83,1 \\
         1 & 8,89 & 1,00\% & 120,2 \\
         2 & 12,49 & 1,99\% & 172,2 \\
+        3 & 16,38 & 2,99\% & 228,7 \\
         5 & 22,98 & 5,08\% & 317,1 \\
         \bottomrule
       \end{tabular}
       \vspace{4pt}
       \begin{itemize}\footnotesize
+        \item Cả 14 lần chạy Q2: 90\% ở đúng \textbf{vòng 14}, độ chính xác giống nhau tới chữ số thứ tư
         \item Chỉ 0,5\% mất gói: vòng chậm 2,8 lần; 5\%: chậm \textbf{10,2 lần}
         \item $p$ tăng 10 lần $\to T_{down}$ tăng 4,1 lần (Mathis: $\sqrt{10} \approx 3{,}2$)
         \item Tăng nhanh hơn Mathis do timeout RTO khi $p$ lớn
@@ -623,7 +772,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Q2. Độ trễ nhân lên tác hại của mất gói}{WAN 100 Mbps, $N = 4$, $d_{WAN}$ = 5, 20, 50, 100 ms}
+\begin{frame}{Q2. Ảnh hưởng của mất gói và độ trễ đến sự hội tụ}{Trường hợp 2: tăng độ trễ $d_{WAN}$ = 5, 20, 50, 100 ms; WAN 100 Mbps, $N = 4$ (Mục 2.7)}
   \begin{columns}[c]
     \begin{column}{0.54\textwidth}
       \centering
@@ -631,12 +780,14 @@
         \begin{axis}[
             width=\linewidth, height=5.4cm,
             xlabel={RTT cơ sở (ms)}, ylabel={$T_{round}$ (s)},
-            xmin=0, xmax=215, ymin=0, xtick={14,44,104,204},
+            xmin=0, xmax=215, ymin=0, ymax=48, xtick={14,44,104,204},
             grid=major, grid style={gray!25},
             tick label style={font=\scriptsize}, label style={font=\scriptsize},
             legend style={font=\scriptsize}, legend pos=north west, legend cell align=left]
-          \addplot[hustmain, mark=*, thick] coordinates {(14,1.823) (44,2.119) (104,2.843) (204,4.342)};
-          \addlegendentry{$p = 0$ (chạy lại)}
+          \addplot[hustmain, mark=*, thick] coordinates {(14,1.823) (44,2.130) (104,6.209) (204,10.714)};
+          \addlegendentry{$p = 0$, giới hạn netem 200 gói}
+          \addplot[hustmain, mark=o, thick, dashed, mark options={solid}] coordinates {(44,2.119) (104,2.843) (204,4.342)};
+          \addlegendentry{$p = 0$, giới hạn đã sửa}
           \addplot[HUSTRed, mark=triangle*, thick] coordinates {(14,3.733) (44,9.135) (104,17.755) (204,31.539)};
           \addlegendentry{$p = 1\%$}
         \end{axis}
@@ -655,7 +806,7 @@
 \end{frame}
 
 \subsection{Q3 -- Overhead và triển khai biên}
-\begin{frame}{Q3. Overhead truyền thông đo từ pcap}{20 vòng FedAvg, $N = 4$: 192,7 MB trọng số hữu ích mỗi lần chạy}
+\begin{frame}{Q3. Overhead và khả năng triển khai biên}{Trường hợp 1: overhead đo từ pcap; 20 vòng FedAvg, $N = 4$, 192,7 MB trọng số hữu ích (Mục 2.7)}
   \begin{columns}[c]
     \begin{column}{0.56\textwidth}
       \scriptsize
@@ -668,11 +819,14 @@
         $p = 0{,}5\%$ & 207,2 & 93,01 & 2,27 & 0,48 \\
         $p = 1\%$ & 208,3 & 92,50 & 2,30 & 1,00 \\
         $p = 2\%$ & 210,5 & 91,56 & 2,31 & 1,99 \\
+        $p = 3\%$ & 212,8 & 90,56 & 2,39 & 2,99 \\
         $p = 5\%$ & 217,9 & 88,44 & 2,57 & 5,08 \\
-        $p = 0$, 100 ms & 210,9 & 91,38 & 2,16 & 2,33 \\
+        $p = 0$, 50 ms$^{*}$ & 210,6 & 91,48 & 2,20 & 2,19 \\
+        $p = 0$, 100 ms$^{*}$ & 210,9 & 91,38 & 2,16 & 2,33 \\
         \bottomrule
       \end{tabular}
-      \vspace{6pt}
+      \\[2pt] {\tiny $^{*}$ Truyền lại do giới hạn netem, không phải mất gói của đường truyền.}
+      \vspace{8pt}
 
       \begin{columns}
         \column{0.33\linewidth}\kpi{93,4\%}{byte là trọng số}
@@ -693,7 +847,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Q3. Nén bản cập nhật và vị trí Aggregator}{Khối 10 MB xuống; chiều lên 10 MB hoặc 1 MB (nén 1/10)}
+\begin{frame}{Q3. Overhead và khả năng triển khai biên}{Trường hợp 2: nén 1/10 chiều lên (10 MB còn 1 MB) và vị trí Aggregator; khối 10 MB xuống (Mục 2.7)}
   \begin{columns}[c]
     \begin{column}{0.54\textwidth}
       \centering
@@ -723,7 +877,7 @@
       \end{itemize}
       \textbf{Edge hay Cloud?}
       \begin{itemize}\footnotesize
-        \item WAN 100 Mbps: Cloud chậm hơn 0,4--1,9 s/vòng
+        \item WAN 100 Mbps: Cloud chậm hơn 0,4--1,9 s/vòng (bị giới hạn netem phóng đại, chưa chạy lại)
         \item WAN 20 Mbps: Cloud chậm hơn \textbf{4,9 lần} (48,4 vs 9,9 s)
       \end{itemize}
     \end{column}
@@ -731,7 +885,7 @@
 \end{frame}
 
 \subsection{Phân tích gói tin}
-\begin{frame}{Wireshark: slow start lặp lại và chia băng thông}{Bản bắt gói xác nhận các cơ chế TCP dùng để giải thích số đo}
+\begin{frame}{Wireshark: slow start lặp lại và chia băng thông}{Bản bắt gói xác nhận các cơ chế TCP dùng để giải thích số đo (Mục 2.7)}
   \begin{columns}[T]
     \begin{column}{0.49\textwidth}
       \centering
@@ -748,7 +902,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Wireshark: header FLSync và gói đi qua Edge Gateway}{}
+\begin{frame}{Wireshark: header FLSync và gói đi qua Edge Gateway}{Đối chiếu với thiết kế ở Mục 2.3 và 2.4 (Mục 2.7)}
   \begin{columns}[T]
     \begin{column}{0.49\textwidth}
       \centering
@@ -760,13 +914,129 @@
       \centering
       \includegraphics[width=\linewidth,height=3.5cm,keepaspectratio]{figs/ws_router.png}
       \hustcaption{Cùng một gói trước và sau r1}
-      \footnotesize Cùng ID \texttt{0xde9d}, cùng IP nguồn/đích; TTL $64 \to 63$, checksum tính lại, cả hai MAC được thay. 343 gói \emph{TCP Retransmission} ($\approx$0,13\%) do hàng đợi 200 gói tràn theo đợt.
+      \footnotesize Cùng ID \texttt{0xde9d}, cùng IP nguồn/đích; TTL $64 \to 63$, checksum tính lại, cả hai MAC được thay. Truyền lại 343 gói (K1) và 338 gói (K3), $\approx$0,13\%, do hàng đợi 200 gói tràn theo đợt.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{Kiểm chứng khuyến nghị}
+\begin{frame}{Mở rộng A. Tắt slow start sau thời gian nghỉ}{Một dòng \texttt{sysctl}; FedAvg thật, $N = 4$, Cloud, WAN 100 Mbps, 15 vòng (Mục 2.7.5)}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[
+            width=\linewidth, height=5.4cm,
+            xlabel={Thời gian từ đầu vòng 2 (ms), lưới = 1 RTT}, ylabel={Số gói đã gửi tới \texttt{h1}},
+            xmin=0, xmax=700, ymin=0, ymax=880, xtick distance=104,
+            grid=major, grid style={gray!25},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            legend style={font=\tiny, at={(0.3,0.97)}, anchor=north west},
+            legend cell align=left, legend image post style={mark size=2pt}]
+          \addplot[only marks, mark=*, mark size=0.6pt, HUSTRed] table[x=t_ms, y=pkt, col sep=comma] {data/ext_a_stevens_A_d50_ssai1.csv};
+          \addlegendentry{mặc định: slow start lại mỗi vòng}
+          \addplot[only marks, mark=*, mark size=0.6pt, hustmain] table[x=t_ms, y=pkt, col sep=comma] {data/ext_a_stevens_A_d50_ssai0.csv};
+          \addlegendentry{\texttt{slow\_start\_after\_idle=0}}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \scriptsize
+      \begin{tabular}{l c c c}
+        \toprule
+        RTT cơ sở (ms) & 44 & 104 & 204 \\
+        \midrule
+        $T_{round}$ mặc định (s) & 2,24 & 3,29 & 4,87 \\
+        $T_{round}$ đã tắt (s) & \textbf{1,93} & \textbf{3,01} & \textbf{4,14} \\
+        Truyền lại, mặc định (\%) & 0,07 & 0,16 & 0,34 \\
+        Truyền lại, đã tắt (\%) & 0,28 & 0,40 & 2,04 \\
+        \bottomrule
+      \end{tabular}
+      \vspace{4pt}
+      \begin{itemize}\footnotesize
+        \item Mặc định: 8, 20, 40, 80, 160, 320 gói mỗi RTT, 1,2 MB xong sau \textbf{666 ms}
+        \item Tắt: 408 gói ngay RTT đầu, xong sau \textbf{200 ms}
+        \item Cả vòng chỉ nhanh hơn \textbf{8--15\%}: bốn luồng cùng phát trọn cửa sổ làm tràn hàng đợi, truyền lại tăng 2,5--6 lần
+        \item Nên đi kèm pacing (\texttt{fq} hoặc BBR)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Mở rộng B. CUBIC và BBR khi đường biên mất gói}{Đổi thuật toán điều khiển tắc nghẽn; WAN 100 Mbps, RTT 44 ms, 15 vòng (Mục 2.7.5)}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[
+            width=\linewidth, height=5.4cm,
+            xlabel={Mất gói $p$ (\% mỗi chiều)}, ylabel={$T_{round}$ (s)},
+            xmin=-0.3, xmax=5.3, xtick={0,1,2,5}, ymin=0, ymax=25,
+            grid=major, grid style={gray!25},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            legend style={font=\scriptsize}, legend pos=north west, legend cell align=left]
+          \addplot[thick, HUSTRed, mark=triangle*] table[x=loss, y=t_round, col sep=comma, discard if not={cc}{cubic}] {data/ext_b.csv};
+          \addlegendentry{CUBIC (mặc định Linux)}
+          \addplot[thick, hustmain, mark=*] table[x=loss, y=t_round, col sep=comma, discard if not={cc}{bbr}] {data/ext_b.csv};
+          \addlegendentry{BBR}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \scriptsize
+      \begin{tabular}{l c c c c}
+        \toprule
+        $p$ (\%) & 0 & 1 & 2 & 5 \\
+        \midrule
+        CUBIC (s) & 2,14 & 8,74 & 12,54 & 22,67 \\
+        BBR (s) & 1,93 & 1,98 & 2,04 & 2,22 \\
+        TTA CUBIC (s) & 30,3 & 118,7 & 173,9 & 316,7 \\
+        TTA BBR (s) & 27,2 & 27,8 & 28,9 & \textbf{31,5} \\
+        \bottomrule
+      \end{tabular}
+      \vspace{4pt}
+      \begin{alertblock}{Mất 5\% gói: BBR nhanh hơn CUBIC 10,2 lần}
+        \footnotesize BBR gửi theo băng thông và RTT ước lượng, không coi mất gói là tắc nghẽn. Thời gian tới 90\%: \textbf{317 $\to$ 31,5 s}; vẫn đạt 90\% ở vòng 14.
+      \end{alertblock}
+      \footnotesize Giới hạn: mất gói netem là ngẫu nhiên, trường hợp có lợi nhất cho BBR; chưa đo khi dùng chung đường với luồng CUBIC.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Mở rộng C. AQM fq\_codel chống bufferbloat}{Thay hàng đợi FIFO 200 gói trên chặng WAN; ping từ \texttt{h1} trong lúc FL truyền mô hình (Mục 2.7.5)}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=2.6cm,keepaspectratio]{figs/ext_ping_fifo.png}\par\vspace{3pt}
+      \includegraphics[width=\linewidth,height=3.2cm,keepaspectratio]{figs/ext_ping_fq_codel.png}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[
+            width=\linewidth, height=3.7cm,
+            xlabel={Thời gian (s), 4 vòng FedAvg, WAN 1 Mbps}, ylabel={RTT (ms)},
+            xmin=0, xmax=320, ymin=0, ymax=2700,
+            grid=major, grid style={gray!25},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            legend style={font=\tiny}, legend pos=north east, legend cell align=left]
+          \addplot[HUSTRed, thin, each nth point=3] table[x=t, y=rtt, col sep=comma] {data/ext_c_ping_C_fifo_bw1.csv};
+          \addlegendentry{FIFO}
+          \addplot[hustmain, thick, each nth point=3] table[x=t, y=rtt, col sep=comma] {data/ext_c_ping_C_fq_codel_bw1.csv};
+          \addlegendentry{fq\_codel}
+        \end{axis}
+      \end{tikzpicture}
+      \begin{itemize}\footnotesize
+        \item RTT trung vị ở 1 Mbps: \textbf{2\,097 $\to$ 51 ms} (41 lần)
+        \item FIFO bỏ cả gói ping: 30\% trong demo
+        \item $T_{round}$ +2--7\%: AQM bảo vệ lưu lượng khác, không làm FL nhanh hơn
+      \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
 \subsection{Tổng hợp}
-\begin{frame}{Tóm tắt kết quả ba câu hỏi nghiên cứu}{}
+\begin{frame}{Tóm tắt kết quả ba câu hỏi nghiên cứu}{Đánh giá tổng hợp và kiểm chứng khuyến nghị (Mục 2.7)}
   \footnotesize
   \begin{tabularx}{\textwidth}{c >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
     \toprule
@@ -774,9 +1044,11 @@
     \midrule
     \textbf{Q1} & $T_{round} \propto 1/B$ khi $B \le 20$ Mbps: 77,8 s (1 Mbps), 8,5 s (10 Mbps), 2,3 s (100 Mbps). RTT có tải lên 2 s ở 1 Mbps. Mỗi node thêm: $+1{,}37$ s/vòng (10 MB) & Pha tải xuống dùng gần hết băng thông; link vào Aggregator bão hoà, mỗi nút chỉ nhận $B/N$; hàng đợi 200 gói gây bufferbloat ở đường hẹp \\
     \midrule
-    \textbf{Q2} & 90\% ở vòng 14 trong mọi lần chạy. TTA 32,5 $\to$ 317 s khi $p$: 0 $\to$ 5\%; 51 $\to$ 436 s khi RTT 14 $\to$ 204 ms ($p = 1\%$) & TCP truyền lại đủ; thông lượng giảm theo $\sqrt{p}$ và RTT (Mathis), thêm timeout; không mất gói, RTT 44 $\to$ 204 ms chỉ làm vòng dài gấp 2 \\
+    \textbf{Q2} & 90\% ở vòng 14 trong mọi lần chạy. TTA 32,5 $\to$ 317 s khi $p$: 0 $\to$ 5\%; 51 $\to$ 436 s khi RTT 14 $\to$ 204 ms ($p = 1\%$) & TCP truyền lại đủ; thông lượng giảm theo $\sqrt{p}$ và RTT (Mathis), thêm timeout; không mất gói, RTT 44 $\to$ 204 ms chỉ làm vòng dài gấp 2 (chạy lại: 2,12 $\to$ 4,34 s) \\
     \midrule
-    \textbf{Q3} & Hiệu suất byte 93,4\% (88,4\% khi $p = 5\%$). Nén 1/10: $-$36--38\% $T_{round}$. Edge nhanh hơn Cloud 4,9 lần khi WAN 20 Mbps & SACK chỉ gửi lại đoạn mất; nén không giảm số RTT slow start; các luồng tải xuống kết thúc lệch nhau \\
+    \textbf{Q3} & Hiệu suất byte 93,4\% (88,4\% khi $p = 5\%$). Nén 1/10: $-$36--38\% $T_{round}$. Edge nhanh hơn Cloud 4,9 lần khi WAN 20 Mbps, 0,4--1,9 s/vòng khi WAN 100 Mbps & SACK chỉ gửi lại đoạn mất; nén không giảm số RTT slow start; các luồng tải xuống kết thúc lệch nhau \\
+    \midrule
+    \textbf{A--C} & BBR nhanh hơn CUBIC 10,2 lần khi mất 5\%; fq\_codel: RTT có tải 2\,097 $\to$ 51 ms; tắt slow start sau nghỉ: $-$8--15\% $T_{round}$ & BBR không coi mất gói ngẫu nhiên là tắc nghẽn; AQM bỏ gói sớm, tách hàng theo luồng; bốn luồng cùng phát cửa sổ cũ làm tràn hàng đợi \\
     \bottomrule
   \end{tabularx}
 \end{frame}
@@ -793,6 +1065,7 @@
         \item Topo Edge--Cloud trên Mininet, gateway kiêm firewall, WAN cấu hình được
         \item Giao thức FLSync trên TCP, FedAvg với MLP 1,2 MB
         \item 46 lần chạy tự động: băng thông, mất gói, độ trễ, số nút, nén, vị trí Aggregator
+        \item 22 lần chạy kiểm chứng khuyến nghị (BBR, fq\_codel, slow start)
         \item Phân tích pcap bằng Wireshark để giải thích số đo
       \end{itemize}
     \end{column}
@@ -800,8 +1073,9 @@
       \textbf{Khuyến nghị khi đưa FL ra biên}
       \begin{enumerate}\small
         \item Đặt Aggregator tại biên khi đường lên cloud hẹp, xa hoặc mất gói
-        \item Nén bản cập nhật khi băng thông là điểm nghẽn (nén cả chiều xuống)
-        \item Cấu hình TCP và hàng đợi: tắt \texttt{slow\_start\_after\_idle}, dùng AQM, thử BBR
+        \item Nén bản cập nhật khi băng thông là điểm nghẽn (nên nén cả chiều xuống)
+        \item Giữ giao thức tối giản trên TCP: FLSync chỉ góp 0,014\% byte
+        \item Cấu hình TCP và hàng đợi (đã đo): BBR khi mất gói, fq\_codel chống bufferbloat
         \item Tăng băng thông vào Aggregator khi tăng số nút
       \end{enumerate}
     \end{column}
@@ -811,11 +1085,11 @@
 \begin{frame}{Hướng phát triển}{}
   \begin{itemize}
     \item Thay FLSync bằng gRPC (HTTP/2) hoặc MQTT, đo chi phí thêm của các lớp giao thức
-    \item Tắt \texttt{tcp\_slow\_start\_after\_idle}, thử BBR hoặc QUIC để bỏ slow start lặp lại mỗi vòng
+    \item BBR khi dùng chung đường với luồng CUBIC; QUIC; pacing khi tắt \texttt{slow\_start\_after\_idle}
     \item Tổng hợp phân cấp: Edge Aggregator gom $N$ bản rồi chỉ gửi một bản lên Cloud
     \item Mất gói theo cụm (Gilbert--Elliott), Edge Node không đồng nhất, bỏ qua bản cập nhật tới muộn
     \item Dữ liệu thật, chia non-IID, mô hình lớn hơn (CNN trên PyTorch)
-    \item Chạy lại Q2 có mất gói và K3 với hàng đợi netem đã sửa; AQM (CoDel, fq\_codel) để giảm bufferbloat
+    \item Chạy lại K3 và Q2 có mất gói ở RTT lớn với hàng đợi netem đã sửa; lặp nhiều lần để có khoảng tin cậy
   \end{itemize}
 \end{frame}
 

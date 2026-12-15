@@ -1,28 +1,15 @@
 \phantomsection\section*{\centering KẾT LUẬN}
 \addcontentsline{toc}{section}{\numberline{}KẾT LUẬN}
 
-\phantomsection\subsection*{Kết luận chung}
-\addcontentsline{toc}{section}{\numberline{}Kết luận chung}
-Đề tài xem Federated Learning dưới góc nhìn của mạng: mỗi vòng đồng bộ là $2N$ lần truyền trọng số mô hình, tất cả cùng đi qua chặng biên--cloud và giao diện mạng của nút tổng hợp. Nhóm đã dựng topo Edge--Cloud trên Mininet với chặng WAN cấu hình được băng thông, độ trễ, mất gói; định nghĩa giao thức FLSync trên TCP có ACK tầng ứng dụng để đo chính xác từng pha; cài đặt FedAvg với mạng nơ-ron MLP huấn luyện bằng SGD; và tự động hoá 21 lần chạy FedAvg và 25 lần chạy đo mạng thuần, có bắt gói để phân tích.
-
-Số đo trả lời ba câu hỏi của đề cương:
+Đề tài xem Federated Learning dưới góc nhìn của mạng: mỗi vòng đồng bộ là $2N$ lần truyền trọng số mô hình, tất cả cùng đi qua chặng biên--cloud và giao diện mạng của nút tổng hợp. Nhóm đã dựng topo Edge--Cloud trên Mininet, định nghĩa giao thức FLSync trên TCP, cài đặt FedAvg với mạng nơ-ron MLP và tự động hoá 21 lần chạy FedAvg, 25 lần chạy đo mạng thuần, cộng 22 lần chạy FedAvg để kiểm chứng các khuyến nghị. Số đo trả lời ba câu hỏi nghiên cứu:
 \begin{itemize}
-    \item \textbf{Q1 -- Băng thông biên.} Khi băng thông chặng biên dưới khoảng 20~Mbps, thời gian vòng tỉ lệ nghịch với băng thông (77{,}8~s ở 1~Mbps, 8{,}5~s ở 10~Mbps, 2{,}3~s ở 100~Mbps), và pha tải xuống dùng gần hết băng thông. Trên mức đó, phần cố định (huấn luyện, slow start) chiếm ưu thế. Băng thông thấp còn gây bufferbloat: RTT khi có tải lên khoảng 2~s ở 1~Mbps. Với băng thông cố định, mỗi Edge Node thêm vào chia nhỏ link vào nút tổng hợp, làm vòng dài thêm khoảng 1{,}37~s với khối 10~MB.
-    \item \textbf{Q2 -- Mất gói, độ trễ và hội tụ.} Vì TCP truyền lại đủ dữ liệu, mô hình đạt 90\% ở đúng vòng 14 trong cả 14 lần chạy, với chuỗi độ chính xác giống hệt nhau. Mạng chỉ kéo giãn trục thời gian: thời gian tới 90\% tăng từ 32~s lên 317~s khi mất 5\% gói, và từ 51~s lên 436~s khi RTT tăng từ 14 lên 204~ms với 1\% mất gói, đúng xu hướng của công thức Mathis. Khi không mất gói, RTT 204~ms chỉ làm vòng dài gấp khoảng 2 lần so với 44~ms (4{,}34 và 2{,}12~s); số đo ban đầu 10{,}71~s là do giới hạn hàng đợi của netem tính cả gói đang bay.
-    \item \textbf{Q3 -- Overhead và khả năng triển khai biên.} 93{,}4\% byte trên dây là trọng số; phần còn lại là header TCP/IP/Ethernet (4{,}3\%) và ACK (2{,}3\%), còn header FLSync chỉ chiếm 0{,}003\%. Mất gói chỉ làm tăng byte đúng bằng tỉ lệ mất nhưng làm vòng chậm tới 10 lần. Nén 1/10 chiều lên rút ngắn vòng 36--38\%; tổng hợp tại biên nhanh hơn Cloud 4{,}9 lần khi WAN 20~Mbps và càng có lợi khi đường lên cloud có độ trễ lớn, mất gói.
+    \item \textbf{Q1.} Dưới khoảng 20~Mbps, thời gian vòng tỉ lệ nghịch với băng thông (77{,}8~s ở 1~Mbps, 8{,}5~s ở 10~Mbps, 2{,}3~s ở 100~Mbps) và hàng đợi làm RTT tăng tới khoảng 2~s. Với băng thông cố định, mỗi Edge Node thêm vào làm vòng dài thêm khoảng 1{,}37~s (khối 10~MB).
+    \item \textbf{Q2.} Mô hình đạt 90\% ở đúng vòng 14 trong cả 14 lần chạy vì TCP truyền lại đủ dữ liệu; mạng chỉ kéo giãn trục thời gian: từ 32{,}5~s lên 317~s khi mất 5\% gói, và từ 51~s lên 436~s khi RTT tăng từ 14 lên 204~ms với 1\% mất gói.
+    \item \textbf{Q3.} 93{,}4\% byte trên dây là trọng số, header FLSync chỉ chiếm 0{,}003\%. Nén 1/10 chiều lên rút ngắn vòng 36--38\%; tổng hợp tại biên nhanh hơn Cloud 4{,}9 lần khi WAN 20~Mbps.
+    \item \textbf{Kiểm chứng khuyến nghị.} Đổi CUBIC sang BBR làm vòng nhanh hơn 10{,}2 lần khi mất 5\% gói, thời gian tới 90\% giảm từ 317 xuống 31{,}5~s. Tắt \nolinkurl{tcp_slow_start_after_idle} bỏ được slow start lặp lại (1{,}2~MB gửi xong sau 200 thay vì 666~ms ở RTT 104~ms), rút ngắn vòng 8--15\% nhưng làm tăng truyền lại. fq\_codel đưa RTT khi có tải ở 1~Mbps từ 2\,097 về 51~ms, còn thời gian vòng gần như không đổi.
 \end{itemize}
+Chi phí thật của mạng biên đối với FL nằm ở thời gian chờ do điều khiển tắc nghẽn, không nằm ở số byte; vì vậy đặt nút tổng hợp gần, nén bản cập nhật, cấu hình đúng TCP và hàng đợi có tác dụng hơn việc tối ưu giao thức ứng dụng.
 
-Bản bắt gói xác nhận các cơ chế mà mô hình dựa vào: slow start lặp lại ở đầu mỗi vòng dù kết nối TCP được giữ nguyên, TCP chỉ gửi lại đúng các đoạn bị mất, và các luồng không chia đều băng thông trong ngắn hạn. Kết luận chung là chi phí thật của mạng biên đối với FL nằm ở thời gian chờ do điều khiển tắc nghẽn, không nằm ở số byte; vì vậy đặt nút tổng hợp gần, nén bản cập nhật, cấu hình đúng TCP và hàng đợi có tác dụng hơn việc tối ưu giao thức ứng dụng.
+\textbf{Hướng phát triển.} Nhóm dự kiến: so sánh FLSync với gRPC, MQTT và QUIC; đo BBR khi dùng chung đường truyền với các luồng CUBIC và với mất gói do tắc nghẽn; kết hợp tắt \nolinkurl{tcp_slow_start_after_idle} với pacing (\texttt{fq}) để tránh tràn hàng đợi; mô phỏng tổng hợp phân cấp; thêm mất gói theo cụm và Edge Node có băng thông khác nhau; dùng dữ liệu thật, chia non-IID và mô hình lớn hơn; chạy lặp lại mỗi cấu hình nhiều lần để có khoảng tin cậy; chạy lại kịch bản K3 và các kịch bản Q2 có mất gói ở RTT 104, 204~ms với giới hạn netem đã sửa.
 
-\phantomsection\subsection*{Hướng phát triển}
-\addcontentsline{toc}{section}{\numberline{}Hướng phát triển}
-\begin{itemize}
-    \item Thay FLSync bằng gRPC (HTTP/2) hoặc MQTT và đo chi phí thêm của các lớp giao thức này.
-    \item Thử tắt \nolinkurl{tcp_slow_start_after_idle}, đổi thuật toán điều khiển tắc nghẽn sang BBR, hoặc dùng QUIC, để giảm phần slow start lặp lại mỗi vòng.
-    \item Mô phỏng tổng hợp phân cấp: Edge Aggregator tổng hợp $N$ bản rồi chỉ gửi một bản lên Cloud.
-    \item Thêm mất gói theo cụm (mô hình Gilbert--Elliott) và Edge Node có băng thông khác nhau để nghiên cứu hiện tượng nút chậm; thử bỏ qua bản cập nhật tới muộn và đo ảnh hưởng tới hội tụ.
-    \item Dùng dữ liệu thật và chia dữ liệu không độc lập (non-IID), mô hình lớn hơn (ví dụ CNN trên PyTorch) để xem số vòng $K$ và thời gian hội tụ thay đổi thế nào.
-    \item Chạy lại Q2 có mất gói và kịch bản K3 với giới hạn netem đã cộng số gói đang bay; thử AQM (CoDel, fq\_codel) để giảm bufferbloat ở đường hẹp.
-\end{itemize}
-
-\cleardoublepage
+\clearpage

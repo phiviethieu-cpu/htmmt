@@ -8,9 +8,18 @@
 \usepackage{longtable}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.17}
+% Lọc dòng của bảng CSV theo giá trị một cột (vẽ nhiều đường từ cùng một tệp, Mục 2.7)
+\pgfplotsset{discard if not/.style 2 args={x filter/.append code={%
+    \edef\tempa{\thisrow{#1}}\edef\tempb{#2}%
+    \ifx\tempa\tempb\else\def\pgfmathresult{inf}\fi}}}
 \usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, decorations.pathreplacing}
 \usepackage{xurl}      % cho phép ngắt dòng trong tên tham số dài (\nolinkurl)
 \emergencystretch=2em
+% Cho hình, bảng lấp chỗ trống, tránh trang chỉ có hình
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.9}
 \usepackage{fancyvrb}  % chèn mã nguồn có chú thích tiếng Việt (listings không xử lý được UTF-8 nhiều byte)
 % Ảnh "code snap" do tools/make_snaps.py sinh ra; DPI ghi trong PNG nên mọi ảnh cùng cỡ chữ
 % Tiêu đề (tuỳ chọn) và ảnh nằm trong một minipage để không bị tách sang hai trang
@@ -19,22 +28,6 @@
         \if\relax\detokenize{#1}\relax\else\textbf{#1}\par\smallskip\fi
         \centering\includegraphics{Images/code/#2.png}
     \end{minipage}\par\medskip
-}
-% Ảnh chụp terminal kết quả chạy (Images/run/), tiêu đề và ảnh không bị tách trang
-\newcommand{\runshot}[2][]{%
-    \par\medskip\noindent\begin{minipage}{\textwidth}
-        \textit{#1}\par\smallskip
-        \centering\includegraphics[width=0.85\textwidth]{Images/run/#2.png}
-    \end{minipage}\par\medskip
-}
-% Khung giữ chỗ cho ảnh chụp sẽ bổ sung sau khi chạy thí nghiệm
-\newcommand{\placeholderfig}[4]{%
-    \begin{figure}[H]
-        \centering
-        \fbox{\parbox[c][#1][c]{0.9\textwidth}{\centering\itshape\small #2}}
-        \caption[#3]{\textit{\fontsize{12pt}{0}\selectfont #3}}
-        \label{#4}
-    \end{figure}
 }
 
 %----- PERSONAL INFORMATION -----
@@ -64,23 +57,16 @@
 
 %----- MAIN DOCUMENT -----
 \begin{document}
-    % MỞ ĐẦU
+    % Thứ tự theo yêu cầu: mở đầu, mục lục, chương 1, chương 2, kết luận, tài liệu tham khảo
     \input{MoDau/Bia}
-    \input{MoDau/CamOnvaTomTat}
-    \input{MoDau/MucLuc}
-    \pagenumbering{roman} % Đánh số trang thứ tự la mã
-    \input{MoDau/DanhMucKyHieuVaChuVietTat}
-    \input{MoDau/DanhMucHinhVe}
-    \input{MoDau/DanhMucBangBieu}
-    \pagenumbering{arabic}% Đánh số trang thứ tự bình thường
-    % NỘI DUNG (theo đề cương: 2 chương)
+    \pagenumbering{arabic} % Đánh số từ Mở đầu, bìa không tính
     \input{MoDau/LoiMoDau}
+    \input{MoDau/MucLuc}
     \input{./NoiDung/Chuong1}
     \input{./NoiDung/Chuong2}
     % KẾT THÚC
     \input{KetThuc/KetLuan}
     \input{KetThuc/TaiLieuThamKhao}
-    \input{KetThuc/PhuLuc}
 \end{document}
 
 % Shortcuts for LateX Workshop extension in VSCode:

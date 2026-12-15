@@ -99,7 +99,7 @@ function panel(s){
   if(s.case){$('ptitle').textContent=s.case;
     return '<table><tr><th>Vòng</th><th>Thời gian</th><th>Độ chính xác</th></tr>'+s.rounds.map((r,i)=>`<tr><td>${i+1}</td><td><b>${vn(r.t,2)} s</b></td><td>${vn(r.acc*100)}%</td></tr>`).join('')+(s.rounds.length<s.nround?`<tr><td>${s.rounds.length+1}</td><td colspan="2" style="color:var(--mute)">đang chạy…</td></tr>`:'')+'</table>';}
   let h='';$('ptitle').textContent='Kiểm tra mạng';
-  for(const p of s.pings||[])h+=`<div>h1 → ${p.to}: RTT <b>${vn(p.avg)} ms</b> <span style="color:var(--mute)">(kỳ vọng ${p.want})</span></div>`;
+  for(const p of s.pings||[])h+=`<div>h1 → ${p.to}: RTT <b>${vn(p.avg)} ms</b> <span style="color:var(--mute)">(cấu hình ${p.want})</span></div>`;
   for(const p of s.probes||[])h+=`<div>h1 → cloud TCP/${p.port}: <span class="${p.open?'ok':'bad'}">${p.open?'vào được':'bị chặn'}</span></div>`;
   if(s.drop!=null)h+=`<div>Firewall DROP: <b>${s.drop}</b> gói</div>`;return h||'<div style="color:var(--mute)">Đang dựng topo…</div>';}
 function apply(s){S=s;$('step').textContent=s.step||'Đang chờ Mininet…';

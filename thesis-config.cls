@@ -128,7 +128,7 @@
         \vfill
         \textbf{\MakeUppercase\@universitycity, \@degreemonth/\@degreeyear}
     \end{center}
-    \cleardoublepage
+    \clearpage
 }
 %----- XỬ LÝ ĐẦU CHƯƠNG -----
 \newcommand{\chaptercustom}[2]{ % Setup chương tự động
