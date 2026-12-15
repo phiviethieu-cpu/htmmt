@@ -13,6 +13,7 @@ Chặng WAN là chặng biên-cloud: BW_WAN (Mbps), DELAY (một chiều) và LO
 được netem/HTB áp lên cả hai đầu link r1-s2.
 """
 import argparse
+import math
 
 from mininet.cli import CLI
 from mininet.link import TCLink
@@ -68,15 +69,54 @@ def make_net(**kw):
                    autoSetMacs=True)
 
 
+def wan_intfs(net):
+    """Hai đầu của chặng WAN r1-s2 (r1-eth1 và cổng s2 đối diện)."""
+    for link in net.links:
+        if {link.intf1.node.name, link.intf2.node.name} == {"r1", "s2"}:
+            return [link.intf1, link.intf2]
+    raise RuntimeError("không tìm thấy link r1-s2")
+
+
+def tune(net, bw_wan, wan_delay_ms, loss=0, queue=200, ssai=1, cc="cubic", qdisc="fifo",
+         fix_limit=True):
+    """Cấu hình tầng giao vận và hàng đợi sau net.start(); mặc định giữ nguyên TCP như cũ.
+
+    ssai      : net.ipv4.tcp_slow_start_after_idle trên mọi host (1 là mặc định của Linux)
+    cc        : thuật toán điều khiển tắc nghẽn (cubic hoặc bbr); cần modprobe tcp_bbr trước
+    qdisc     : "fifo" giữ hàng đợi đuôi bỏ (tail drop) của netem, "fq_codel" gắn AQM
+                fq_codel làm hàng đợi con của netem ở cả hai đầu chặng WAN
+    fix_limit : giới hạn netem = queue + số gói đang bị giữ để tạo trễ (xem Mục Q2 trong báo cáo),
+                để hàng đợi nghẽn thực sự còn đủ `queue` gói
+    Mỗi Mininet host là một network namespace riêng, nên sysctl chỉ áp cho host đó.
+    """
+    for h in net.hosts:
+        h.cmd(f"sysctl -qw net.ipv4.tcp_slow_start_after_idle={ssai} "
+              f"net.ipv4.tcp_congestion_control={cc}")
+    in_flight = math.ceil(bw_wan * 1e6 * wan_delay_ms / 1000 / 8 / 1514)
+    limit = 10000 if qdisc == "fq_codel" else queue + (in_flight if fix_limit else 0)
+    loss_opt = f" loss {loss}%" if loss else ""
+    for i in wan_intfs(net):
+        i.node.cmd(f"tc qdisc change dev {i.name} parent 5:1 handle 10: netem limit {limit} "
+                   f"delay {wan_delay_ms}ms{loss_opt}")
+        if qdisc == "fq_codel":
+            i.node.cmd(f"tc qdisc add dev {i.name} parent 10:1 handle 20: fq_codel")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=6)
     ap.add_argument("--bw-wan", type=float, default=100)
     ap.add_argument("--delay", default="20ms", help="độ trễ một chiều chặng WAN")
     ap.add_argument("--loss", type=float, default=0, help="tỉ lệ mất gói chặng WAN, %%")
+    ap.add_argument("--no-ssai", action="store_true", help="tắt tcp_slow_start_after_idle")
+    ap.add_argument("--cc", default="cubic", choices=["cubic", "bbr"])
+    ap.add_argument("--qdisc", default="fifo", choices=["fifo", "fq_codel"])
     a = ap.parse_args()
     setLogLevel("info")
     net = make_net(n=a.n, bw_wan=a.bw_wan, wan_delay=a.delay, loss=a.loss)
     net.start()
+    if a.no_ssai or a.cc != "cubic" or a.qdisc != "fifo":
+        tune(net, a.bw_wan, float(a.delay.rstrip("ms")), a.loss, ssai=0 if a.no_ssai else 1,
+             cc=a.cc, qdisc=a.qdisc)
     CLI(net)
     net.stop()

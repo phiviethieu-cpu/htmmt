@@ -6,6 +6,10 @@
   Nhóm Q2 : Q2_loss<p>.csv   -> data/q2_loss.csv              (theo tỉ lệ mất gói)
             Q2_d<D>_l<p>.csv -> data/q2_delay.csv             (theo độ trễ WAN)
             mỗi lần chạy Q2  -> data/q2_curve_<tag>.csv       (độ chính xác theo thời gian)
+  Nhóm A  : A_d<D>_ssai<0|1>.csv  -> data/ext_a.csv           (tắt slow start sau nghỉ)
+  Nhóm B  : B_<cc>_loss<p>.csv    -> data/ext_b.csv           (CUBIC so với BBR)
+  Nhóm C  : C_<qdisc>_bw<B>.csv   -> data/ext_c.csv           (FIFO so với fq_codel)
+            ping của nhóm C       -> data/ext_c_ping_<tag>.csv (RTT theo thời gian)
 
 Thời gian trung bình bỏ vòng 1 (khởi động). Thời gian tới độ chính xác mục tiêu (TTA)
 cộng dồn T_round từ vòng 1 tới vòng đầu tiên đạt TARGET.
@@ -62,6 +66,18 @@ def ping(tag):
     return (f"{st.median(rtts):.1f}", f"{max(rtts):.1f}") if rtts else ("", "")
 
 
+def ping_series(tag):
+    """[(giây kể từ gói ping đầu, RTT ms)] từ log ping -D (mỗi dòng có dấu thời gian [epoch])."""
+    path = os.path.join(RES, f"{tag}_ping.txt")
+    pts = [(float(t), float(r)) for t, r in
+           re.findall(r"^\[([\d.]+)\].*time=([\d.]+)", open(path).read(), re.M)]
+    return [(t - pts[0][0], r) for t, r in pts] if pts else []
+
+
+def p95(values):
+    return sorted(values)[int(0.95 * (len(values) - 1))] if values else 0
+
+
 def write(name, rows):
     if not rows:
         return
@@ -87,11 +103,24 @@ def fl_row(tag, rows):
     curve[0]["acc"] = "0.092"     # độ chính xác của mô hình khởi tạo (model.py)
     if tag.startswith("Q2"):
         write(f"q2_curve_{tag}.csv", curve)
+    elif tag.startswith("B_"):
+        write(f"ext_curve_{tag}.csv", curve)
+    return row
+
+
+def ext_row(tag, rows):
+    """fl_row cộng RTT p95; nhóm C ghi thêm chuỗi RTT theo thời gian để vẽ bufferbloat."""
+    row = fl_row(tag, rows)
+    series = ping_series(tag)
+    row["rtt_p95_ms"] = f"{p95([r for _, r in series]):.1f}"
+    if tag.startswith("C_"):
+        write(f"ext_c_ping_{tag}.csv", [{"t": f"{t:.1f}", "rtt": f"{r:.1f}"} for t, r in series])
     return row
 
 
 def main():
     groups, q1, q2l, q2d = {}, [], [], []
+    ext_a, ext_b, ext_c = [], [], []
     for path in sorted(glob.glob(os.path.join(RES, "*.csv"))):
         tag = os.path.basename(path)[:-4]
         rows = load(path)
@@ -107,11 +136,20 @@ def main():
             q2l.append({"loss": float(m.group(1)), **fl_row(tag, rows)})
         elif m := re.match(r"Q2_d(\d+)_l([\d.]+)$", tag):
             q2d.append({"delay": int(m.group(1)), "loss": float(m.group(2)), **fl_row(tag, rows)})
+        elif m := re.match(r"A_d(\d+)_ssai([01])$", tag):
+            ext_a.append({"delay": int(m.group(1)), "ssai": int(m.group(2)), **ext_row(tag, rows)})
+        elif m := re.match(r"B_(cubic|bbr)_loss([\d.]+)$", tag):
+            ext_b.append({"cc": m.group(1), "loss": float(m.group(2)), **ext_row(tag, rows)})
+        elif m := re.match(r"C_(fifo|fq_codel)_bw([\d.]+)$", tag):
+            ext_c.append({"qdisc": m.group(1), "bw": float(m.group(2)), **ext_row(tag, rows)})
     for name, items in groups.items():
         write(f"measured_{name}.csv", sorted(items, key=lambda r: r["n"]))
     write("q1_bw.csv", sorted(q1, key=lambda r: r["bw"]))
     write("q2_loss.csv", sorted(q2l, key=lambda r: r["loss"]))
     write("q2_delay.csv", sorted(q2d, key=lambda r: (r["loss"], r["delay"])))
+    write("ext_a.csv", sorted(ext_a, key=lambda r: (-r["ssai"], r["delay"])))
+    write("ext_b.csv", sorted(ext_b, key=lambda r: (r["cc"] != "cubic", r["loss"])))
+    write("ext_c.csv", sorted(ext_c, key=lambda r: (r["qdisc"] != "fifo", r["bw"])))
 
 
 if __name__ == "__main__":

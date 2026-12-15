@@ -1,0 +1,32 @@
+=== Hàng đợi FIFO, WAN 1 Mbps ===
+r1# tc qdisc show dev r1-eth1
+qdisc netem 10: parent 5:1 limit 202 delay 20ms
+h1# ping -c 10 -i 0.5 10.0.2.200   (h2 đang tải xuống)
+64 bytes from 10.0.2.200: icmp_seq=1 ttl=63 time=1561 ms
+64 bytes from 10.0.2.200: icmp_seq=2 ttl=63 time=1792 ms
+64 bytes from 10.0.2.200: icmp_seq=3 ttl=63 time=2040 ms
+64 bytes from 10.0.2.200: icmp_seq=4 ttl=63 time=2308 ms
+64 bytes from 10.0.2.200: icmp_seq=7 ttl=63 time=2440 ms
+64 bytes from 10.0.2.200: icmp_seq=8 ttl=63 time=2449 ms
+64 bytes from 10.0.2.200: icmp_seq=10 ttl=63 time=2391 ms
+10 packets transmitted, 7 received, 30% packet loss, time 4535ms
+rtt min/avg/max/mdev = 1561.029/2140.272/2448.588/325.719 ms, pipe 5
+
+=== Hàng đợi FQ_CODEL, WAN 1 Mbps ===
+r1# tc qdisc show dev r1-eth1
+qdisc netem 10: parent 5:1 limit 10000 delay 20ms
+qdisc fq_codel 20: parent 10:1 limit 10240p target 5ms interval 100ms
+h1# ping -c 10 -i 0.5 10.0.2.200   (h2 đang tải xuống)
+64 bytes from 10.0.2.200: icmp_seq=1 ttl=63 time=58.2 ms
+64 bytes from 10.0.2.200: icmp_seq=2 ttl=63 time=54.0 ms
+64 bytes from 10.0.2.200: icmp_seq=3 ttl=63 time=50.4 ms
+64 bytes from 10.0.2.200: icmp_seq=4 ttl=63 time=47.0 ms
+64 bytes from 10.0.2.200: icmp_seq=5 ttl=63 time=55.2 ms
+64 bytes from 10.0.2.200: icmp_seq=6 ttl=63 time=51.6 ms
+64 bytes from 10.0.2.200: icmp_seq=7 ttl=63 time=49.8 ms
+64 bytes from 10.0.2.200: icmp_seq=8 ttl=63 time=47.0 ms
+64 bytes from 10.0.2.200: icmp_seq=9 ttl=63 time=45.5 ms
+64 bytes from 10.0.2.200: icmp_seq=10 ttl=63 time=53.9 ms
+10 packets transmitted, 10 received, 0% packet loss, time 4538ms
+rtt min/avg/max/mdev = 45.485/51.258/58.208/3.880 ms
+

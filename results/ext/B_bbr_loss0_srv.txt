@@ -1,0 +1,16 @@
+[server] 4 clients joined
+[server] round 1: 2.125 s 0.7275
+[server] round 2: 2.146 s 0.8050
+[server] round 3: 1.868 s 0.8370
+[server] round 4: 1.854 s 0.8535
+[server] round 5: 1.876 s 0.8685
+[server] round 6: 2.025 s 0.8705
+[server] round 7: 2.096 s 0.8740
+[server] round 8: 1.856 s 0.8830
+[server] round 9: 1.868 s 0.8880
+[server] round 10: 1.840 s 0.8920
+[server] round 11: 1.852 s 0.8910
+[server] round 12: 1.855 s 0.8960
+[server] round 13: 2.112 s 0.8960
+[server] round 14: 1.863 s 0.9000
+[server] round 15: 1.859 s 0.9015

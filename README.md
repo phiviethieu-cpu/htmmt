@@ -35,8 +35,13 @@ Cần Linux có Mininet 2.3.0, Open vSwitch, Python 3.10 và numpy. Các lệnh 
 ```bash
 sudo python3 tools/demo.py --web                                # demo, xem tại http://localhost:8765
 cd code && sudo -E python3 run_experiments.py --group Q1         # Q1, Q2 hoặc K
+sudo -E python3 run_experiments.py --group ABC --pcap            # kiểm chứng khuyến nghị (Mục 2.7.5)
 python3 summarize.py                                             # ghi data/*.csv
+cd .. && python3 tools/stevens.py A_d50_ssai1 A_d50_ssai0 --rtt 104   # biểu đồ Stevens nhóm A
+sudo python3 tools/demo_aqm.py                                   # demo bufferbloat FIFO / fq_codel
 ```
+
+Nhóm A, B, C cần module nhân `tcp_bbr` và `sch_fq_codel` (`run_experiments.py` tự `modprobe`). Kết quả của lần chạy dùng trong báo cáo nằm ở `results/ext/`, kèm tệp `<tag>_cfg.txt` ghi cấu hình `sysctl` và `tc` thật của từng lần chạy.
 
 ## Nguồn
 
