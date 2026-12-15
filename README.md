@@ -1,6 +1,6 @@
-# Federated Learning trên nền tảng Mininet
+# Phân tích và đánh giá chi phí mạng của mô hình Federated Learning tại biên trong kiến trúc Edge-Cloud
 
-Tự động hóa đo lường và đánh giá hiệu năng mạng. Bài tập lớn học phần Hệ thống và mạng máy tính (MI4060), Đại học Bách khoa Hà Nội.
+Mô phỏng và đo đạc trên Mininet. Bài tập lớn học phần Hệ thống và mạng máy tính (MI4060), Đại học Bách khoa Hà Nội.
 
 ## Thư mục
 
